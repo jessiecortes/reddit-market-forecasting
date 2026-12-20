@@ -1,0 +1,130 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reddit Market Forecasting</title>
+<link rel="stylesheet" href="/static/styles.css?v=community-desk">
+</head>
+<body>
+<header class="masthead">
+  <a class="brand" href="#overview"><span aria-hidden="true">RF</span><strong>Reddit Market Forecasting</strong></a>
+  <nav class="workspace-nav" aria-label="Dashboard"><a href="#overview">Overview</a><a href="#evidence">Posts</a><a href="#trends">Forecast</a><a href="#connections">Connections</a></nav>
+  <output id="data-mode">Loading sample</output>
+</header>
+<div class="workspace">
+<aside class="setup" aria-labelledby="searchTitle">
+  <form id="searchForm" novalidate>
+    <h2 id="searchTitle">Search Reddit</h2>
+    <label>Communities<textarea id="subreddits" rows="2" placeholder="education, teachers"></textarea></label>
+    <label>Search terms<textarea id="keywords" rows="2" placeholder="research notes, citations"></textarea></label>
+    <label>Post limit per community<input id="postsPerSubreddit" type="number" min="20" max="300" step="any" value="120"></label>
+    <button type="submit" id="refreshBtn" class="primary">Run search</button>
+    <p id="status" role="status">Ready</p>
+  </form>
+  <details id="searchHelper" class="search-helper">
+    <summary>Get help choosing search terms</summary>
+    <div class="search-helper-body">
+      <label>What are you trying to learn?<textarea id="plannerBrief" rows="3" maxlength="1200" placeholder="Where do teachers discuss research notebooks?"></textarea></label>
+      <p>AI fills in communities and terms for you to review before you run a search.</p>
+      <button type="button" id="planBtn">Fill in search fields with AI</button>
+      <p id="plannerStatus" role="status"></p>
+    </div>
+  </details>
+</aside>
+<main>
+<header class="page-title" id="overview"><h1>Discussion research</h1><p>Find recurring topics, compare communities, and read the posts behind the numbers.</p></header>
+<div id="kpiStrip" class="stats" aria-label="Sample overview"></div>
+<details class="methods" id="sampleMethods"><summary>Sample and methodology</summary><div id="sampleDetails"></div></details>
+<details class="panel connections" id="connections">
+  <summary>Connections</summary>
+  <p>Use local Qwen or connect your own AI provider. Cloud AI requests send your question, search metrics, and selected Reddit excerpts to that provider and may cost money.</p>
+  <div class="connection-columns">
+    <form id="aiConnection">
+      <h3>AI provider</h3>
+      <p id="aiConnectionStatus"></p>
+      <label>Provider<select id="aiProvider">
+        <option value="local">Local Qwen</option><option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic Claude</option><option value="openrouter">OpenRouter</option>
+        <option value="xai">xAI Grok</option><option value="gemini">Google Gemini</option>
+      </select></label>
+      <div id="cloudFields" hidden>
+        <label>API key<input id="aiKey" type="password" autocomplete="off"></label>
+        <label>Model ID<input id="aiModel" list="aiModelList" autocomplete="off" placeholder="Use the default or find models"></label>
+        <datalist id="aiModelList"></datalist>
+        <button id="findModels" type="button">Find models</button>
+      </div>
+      <div class="evidence-controls"><button type="submit">Save AI settings</button><button id="testAI" type="button" hidden>Test saved model</button></div>
+      <p id="aiConnectionMessage" role="status"></p>
+    </form>
+    <form id="redditConnection">
+      <h3>Reddit API</h3>
+      <p id="redditConnectionStatus"></p>
+      <label>App client ID<input id="redditId" type="password" autocomplete="off" required></label>
+      <label>App client secret<input id="redditSecret" type="password" autocomplete="off" required></label>
+      <label>User agent (optional)<input id="redditAgent" maxlength="250" placeholder="windows:my-reddit-research:1.0"></label>
+      <div class="evidence-controls"><button type="submit">Connect Reddit</button><button id="disconnectReddit" type="button" hidden>Disconnect</button></div>
+      <p id="redditConnectionMessage" role="status"></p>
+    </form>
+  </div>
+  <p>Keys are kept in memory for this browser session. They expire after eight hours or when the server restarts.</p>
+</details>
+<section class="panel assistant" id="assistant">
+  <h2>AI Copilot</h2>
+  <p>Ask about the posts you collected. Get a short answer, practical advice, and the evidence behind it.</p>
+  <div id="assistantPrompts" class="evidence-controls">
+    <button type="button" data-brief="opportunities">Top opportunities</button>
+    <button type="button" data-brief="momentum">Best momentum</button>
+    <button type="button" data-brief="action">Action plan</button>
+    <button type="button" data-brief="risks">Risks &amp; alerts</button>
+    <button type="button" data-question="Summarize the key findings in this sample, with counts.">Summarize findings</button>
+    <button type="button" data-question="What conclusions would be risky to draw from this sample, and why?">Check the limits</button>
+    <button type="button" data-question="Suggest two follow-up searches based on the terms and communities in this sample.">Plan a follow-up</button>
+  </div>
+  <div id="chatLog" class="chat-log" aria-live="polite"></div>
+  <p id="chatProgress" class="is-processing" role="status" hidden></p>
+  <form id="chatForm">
+    <label>Question<textarea id="chatInput" rows="2" maxlength="1200" placeholder="What should I investigate next?"></textarea></label>
+    <div class="evidence-controls"><button id="chatBtn" class="primary" type="submit">Ask AI</button><button id="clearBtn" type="button">Clear chat</button></div>
+  </form>
+</section>
+<div class="grid">
+<section class="panel alerts" id="alerts">
+  <h2>Live alerts</h2>
+  <p id="alertStatus" role="status">Waiting for the first search.</p>
+  <div class="evidence-controls">
+    <button id="checkAlerts" type="button" disabled>Check now</button>
+    <label class="auto-refresh"><input id="autoRefresh" type="checkbox"> Check every 2 minutes while this tab is open</label>
+  </div>
+  <ul id="alertList"></ul>
+</section>
+<section class="panel" id="activity"><h2>Momentum to investigate</h2><p>When the number of posts rose the most from one period to the next.</p><div id="momentumSummary"></div></section>
+<section class="panel" id="topics"><h2>Which terms recur?</h2><p id="topicDescription">Select a term to read examples.</p><div id="radarChart"></div>
+<div class="chart-assistant"><button type="button" data-chart="radar" disabled>Explain topics</button><p class="chart-answer" role="status" hidden></p></div></section>
+<section class="panel" id="communities"><h2>Positioning map</h2><p>Compare communities by sentiment and average engagement. Select a point for sampled posts.</p><div id="positionMap" class="position-map"></div><details class="table-disclosure"><summary>View community metrics</summary><div id="positionChart"></div></details>
+<div class="chart-assistant"><button type="button" data-chart="position" disabled>Explain communities</button><p class="chart-answer" role="status" hidden></p></div></section>
+<section class="panel" id="sentiment"><h2>Sentiment pulse</h2><p>How many posts sounded negative, mixed, or positive to the scoring tool.</p><div id="sentimentChart"></div>
+<div class="chart-assistant"><button type="button" data-chart="sentiment" disabled>Explain sentiment</button><p class="chart-answer" role="status" hidden></p></div></section>
+<section class="panel tag-index" id="tagIndex">
+  <h2>Codex</h2>
+  <p>Automatic tags from post titles and text. Select a tag to read it in context.</p>
+  <div id="indexTags" class="tag-list"></div>
+</section>
+<section class="panel trends" id="trends">
+  <h2>Google Trends forecast</h2>
+  <p>Pick a Codex tag or enter a phrase. See its recent Google search interest and choose how far ahead to forecast.</p>
+  <form id="trendsForm" class="evidence-controls">
+    <label>Search term<input id="trendsTerm" required minlength="2" maxlength="100" placeholder="e.g. lesson planning"></label>
+    <label>Region<select id="trendsRegion"><option value="US">United States</option><option value="CA">Canada</option><option value="GB">United Kingdom</option><option value="">Worldwide</option></select></label>
+    <label>Forecast length<select id="trendsWeeks"><option value="8">8 weeks</option><option value="13">13 weeks</option><option value="26">26 weeks</option></select></label>
+    <button id="trendsBtn" class="primary" type="submit">Get forecast</button>
+  </form>
+  <p id="trendsStatus" role="status"></p>
+  <div id="trendsResult"></div>
+</section>
+<section class="panel evidence" id="evidence"><h2 id="evidenceHeading">Read the evidence</h2><p id="evidenceSource"></p><p id="evidenceScope" role="status"></p><div class="evidence-controls"><label>Community<select id="evidenceCommunity"><option value="">All communities</option></select></label><button id="forecastTag" type="button" hidden>Forecast this tag</button><button id="clearTopic" type="button" hidden>Clear filter</button></div><div id="feedList"></div></section>
+
+</div>
+</main></div>
+<script type="module" src="/static/app.js?v=community-desk"></script>
+</body></html>
